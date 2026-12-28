@@ -39,6 +39,36 @@ def build_mongo_client(config: MongoConfig | None = None) -> MongoClient:
     return MongoClient(config.uri)
 
 
+def initialize_collection():
+    """Create the vector search index if it doesn't exist."""
+    try:
+        existing_indexes = list(collection.list_search_indexes())
+        index_names = [idx.get("name") for idx in existing_indexes]
+
+        if "vector_index" not in index_names:
+            collection.create_search_index(
+                {
+                    "name": "vector_index",
+                    "definition": {
+                        "fields": [
+                            {
+                                "type": "vector",
+                                "path": "embedding",
+                                "numDimensions": VECTOR_SIZE,
+                                "similarity": "cosine",
+                            }
+                        ]
+                    },
+                }
+            )
+    except Exception:
+        # Index may already exist or search indexes not yet ready on the cluster.
+        # Retrieval will degrade gracefully if the index is absent.
+        pass
+
+    return collection
+
+
 CONFIG = resolve_mongo_config()
 client = build_mongo_client(CONFIG)
 db = client[CONFIG.db_name]
