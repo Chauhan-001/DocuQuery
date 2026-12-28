@@ -1,6 +1,6 @@
 
 from hybrid_search import search_hybrid
-from qdrant_db import client
+from mongodb_db import client
 
 
 question = "Which database stores vectors for similarity search?"

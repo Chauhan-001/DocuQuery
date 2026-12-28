@@ -65,7 +65,7 @@ const pipelineStages = [
     step: "05A",
     title: "Dense search",
     detail: "Finds semantic matches for each decomposed query.",
-    technology: "Embeddings · Qdrant",
+    technology: "Embeddings · MongoDB",
     icon: Database,
   },
   {
@@ -88,8 +88,8 @@ const pipelineStages = [
     id: "hydrate",
     step: "07",
     title: "Load candidates",
-    detail: "Fetches fused Qdrant points with their text and source metadata.",
-    technology: "Qdrant payloads",
+    detail: "Fetches fused MongoDB documents with their text and source metadata.",
+    technology: "MongoDB documents",
     icon: Database,
   },
   {

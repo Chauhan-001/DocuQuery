@@ -9,6 +9,7 @@ export interface AnswerResponse {
   answer: string;
   sources: Source[];
   retrieved_chunks: number;
+  pii_redacted?: boolean;
   pipeline?: PipelineTrace;
 }
 
@@ -106,6 +107,8 @@ export interface Document {
   createdAt: string;
   updatedAt: string;
   errorMessage?: string;
+  pii_redacted?: boolean;
+  pii_types?: string[];
 }
 
 export interface DocumentListResponse {

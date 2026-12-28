@@ -215,6 +215,9 @@ export function QAInterface({
                   </span>
                   DocuQuery
                   <Badge variant="info">{lastAnswer.retrieved_chunks} chunks</Badge>
+                  {lastAnswer.pii_redacted && (
+                    <Badge variant="warning">PII redacted</Badge>
+                  )}
                 </div>
                 <div className="flex items-center gap-1">
                   <Button variant="ghost" size="sm" onClick={() => void copyText(lastAnswer.answer, "answer")} aria-label="Copy answer" title="Copy answer">

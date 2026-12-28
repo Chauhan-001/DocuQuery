@@ -6,10 +6,14 @@ from query_rewriter import rewrite_query
 from query_decomposer import decompose_query
 from hybrid_search import search_hybrid
 from llm import generate_answer
+from pii_guard import PIIGuard
 
 from hyde import generate_hypothetical_document
 from embedder import generate_embedding
 from scope import filter_scored_results_for_document
+
+
+_pii_guard = PIIGuard.from_env()
 
 
 
@@ -80,7 +84,7 @@ def retrieve_decomposed_results(
         )
         query_traces.append(query_trace)
 
-        # 4. Deduplicate results by Qdrant point ID.
+        # 4. Deduplicate results by MongoDB document ID.
         for point, score in results:
             point_id = str(point.id)
             score = float(score)
@@ -232,6 +236,9 @@ def answer_question(
     context = compress_context(question, context, trace=compression_trace)
     pipeline_trace["compression"] = compression_trace
 
+    # Redact PII from context before sending to the LLM (defense in depth).
+    context, _context_pii_findings = _pii_guard.redact(context)
+
     # Sentence deduplication may remove every sentence from the
     # context in unusual cases, so do not call the LLM with empty evidence.
     if not context.strip():
@@ -292,10 +299,15 @@ Answer:
         "duration_ms": round((perf_counter() - generation_started) * 1000, 2),
     }
 
+    # Redact PII from the final answer before returning to the user.
+    answer, answer_pii_findings = _pii_guard.redact(answer)
+    pii_redacted = len(answer_pii_findings) > 0
+
     return {
         "answer": answer,
         "sources": sources,
         "retrieved_chunks": len(results),
+        "pii_redacted": pii_redacted,
         "pipeline": _pipeline_response(pipeline_trace),
     }
 

@@ -224,6 +224,9 @@ function touchSession(req) {
     ownerId = randomUUID();
     req.session.ownerId = ownerId;
     req.session.createdAt = Date.now();
+    console.log(`[SESSION] New session created: ownerId=${ownerId}`);
+  } else {
+    console.log(`[SESSION] Existing session: ownerId=${ownerId}`);
   }
   req.ownerId = ownerId;
   sessionActivity.set(ownerId, Date.now());
@@ -492,6 +495,8 @@ app.post("/ingest-file", withSession, ingestRateLimit, enforceDocumentLimit, upl
     // document_id supplied by the client is intentionally ignored.
     documentId = generateDocumentId();
 
+    console.log(`[INGEST] Starting file ingestion: documentId=${documentId}, filename=${file.originalname}, size=${file.size} bytes, ownerId=${ownerId}`);
+
     createDocumentMetadata(documentId, file, { ownerId });
     metadataCreated = true;
 
@@ -518,9 +523,11 @@ app.post("/ingest-file", withSession, ingestRateLimit, enforceDocumentLimit, upl
 
     await updateDocumentStatus(documentId, { status: "ready", chunkCount: data.chunks_stored });
 
+    console.log(`[INGEST] Completed successfully: documentId=${documentId}, chunksStored=${data.chunks_stored}`);
+
     return res.status(201).json({ ...data, document_id: documentId });
   } catch (error) {
-    console.error("File ingestion failed:", error.message);
+    console.error(`[INGEST] Failed: documentId=${documentId}, error=${error.message}`);
     if (metadataCreated) {
       const cleaned = await cleanupFailedIngest(documentId);
       if (cleaned) {
@@ -610,6 +617,8 @@ app.post("/answer", withSession, answerRateLimit, async (req, res) => {
   try {
     const { question, document_id, limit, score_threshold, use_hyde } = req.body;
 
+    console.log(`[ANSWER] Question: "${question}" | Document: ${document_id} | Owner: ${req.ownerId}`);
+
     if (
       typeof question !== "string" || question.trim().length < 3 ||
       typeof document_id !== "string" || !document_id.trim()
@@ -643,8 +652,11 @@ app.post("/answer", withSession, answerRateLimit, async (req, res) => {
     const data = await response.json();
 
     if (!response.ok) {
+      console.error(`[ANSWER] Python error: ${JSON.stringify(data)}`);
       return res.status(response.status).json({ error: "Python RAG service returned an error.", details: data });
     }
+
+    console.log(`[ANSWER] Success: answer length=${data.answer?.length || 0} chars, sources=${data.sources?.length || 0}, pii_redacted=${data.pii_redacted}`);
 
     return res.json(data);
   } catch (error) {
@@ -656,6 +668,8 @@ app.post("/answer", withSession, answerRateLimit, async (req, res) => {
 app.post("/search", withSession, searchRateLimit, async (req, res) => {
   try {
     const { question, document_id, limit, score_threshold } = req.body;
+
+    console.log(`[SEARCH] Question: "${question}" | Document: ${document_id} | Owner: ${req.ownerId}`);
 
     if (
       typeof question !== "string" || question.trim().length < 3 ||
@@ -689,8 +703,11 @@ app.post("/search", withSession, searchRateLimit, async (req, res) => {
 
     const data = await response.json();
     if (!response.ok) {
+      console.error(`[SEARCH] Python error: ${JSON.stringify(data)}`);
       return res.status(response.status).json({ error: "Python search service returned an error.", details: data });
     }
+
+    console.log(`[SEARCH] Success: results count=${data.count}`);
 
     return res.json(data);
   } catch (error) {
@@ -705,6 +722,7 @@ app.get("/documents", withSession, async (req, res) => {
     // in every visitor's library even before ingestion completes.
     ensurePublicDefaultDocument();
     const documentsList = findAllDocumentsForOwner(req.ownerId).map(serializeDocument);
+    console.log(`[DOCUMENTS] Listed ${documentsList.length} documents for ownerId=${req.ownerId}`);
     res.json({ documents: documentsList, total: documentsList.length });
   } catch (error) {
     console.error("Failed to list documents:", error.message);
@@ -800,7 +818,7 @@ async function sweepExpiredSessions() {
     } catch (error) {
       updateDocumentStatus(doc.documentId, {
         cleanupPending: true,
-        errorMessage: "Session expired and Qdrant cleanup failed; deletion will be retried.",
+        errorMessage: "Session expired and MongoDB cleanup failed; deletion will be retried.",
       });
     }
   }

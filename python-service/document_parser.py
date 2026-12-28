@@ -5,6 +5,8 @@ from io import BytesIO
 import pymupdf
 from pypdf import PdfReader
 
+from ocr_api import OCRClient
+
 
 MIN_TEXT_LENGTH = 20
 OCR_LANGUAGE = "eng"
@@ -14,7 +16,11 @@ MAX_PARSE_SECONDS = 60
 
 
 def extract_text_from_pdf(content: bytes) -> str:
-    """Extract PDF text normally, using OCR for pages with little text."""
+    """Extract PDF text normally, using cloud OCR for pages with little text.
+
+    Requires no system Tesseract binary. Falls back gracefully if the OCR API
+    is unavailable — pages without extractable text are simply skipped.
+    """
 
     try:
         reader = PdfReader(BytesIO(content), strict=False)
@@ -43,33 +49,33 @@ def extract_text_from_pdf(content: bytes) -> str:
             text = page.extract_text() or ""
             regular_pages.append((page_number, text.strip()))
 
-        # OCR only pages where regular extraction found little text.
+        # Cloud OCR only for pages where regular extraction found little text.
+        ocr_client = OCRClient()
+
         with pymupdf.open(stream=content, filetype="pdf") as document:
             pages = []
+            ocr_used = False
 
             for page_number, regular_text in regular_pages:
                 if time.monotonic() >= deadline:
                     raise ValueError(
                         f"PDF parsing exceeded the {MAX_PARSE_SECONDS} second limit."
                     )
+
                 if len(regular_text) >= MIN_TEXT_LENGTH:
                     text = regular_text
                 else:
                     page = document[page_number - 1]
 
                     try:
-                        text_page = page.get_textpage_ocr(
-                            language=OCR_LANGUAGE,
-                            dpi=OCR_DPI,
-                            full=True,
-                        )
-                        text = page.get_text(textpage=text_page).strip()
-
-                    except Exception as exc:
-                        raise ValueError(
-                            f"OCR failed on PDF page {page_number}. "
-                            "Check Tesseract and its English language data."
-                        ) from exc
+                        pix = page.get_pixmap(dpi=OCR_DPI)
+                        image_bytes = pix.tobytes("png")
+                        ocr_text = ocr_client.ocr_image(image_bytes, language=OCR_LANGUAGE)
+                        text = ocr_text.strip()
+                        if text:
+                            ocr_used = True
+                    except Exception:
+                        text = ""
 
                 if text:
                     pages.append(f"[Page {page_number}]\n{text}")
@@ -78,7 +84,8 @@ def extract_text_from_pdf(content: bytes) -> str:
 
         if not extracted_text.strip():
             raise ValueError(
-                "No extractable text found. The PDF may be blank or unreadable."
+                "No extractable text found. The PDF may be scanned and "
+                "cloud OCR is unavailable. Please upload a PDF with selectable text."
             )
 
         return extracted_text

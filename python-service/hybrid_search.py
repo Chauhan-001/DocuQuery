@@ -1,8 +1,8 @@
 
 from time import perf_counter
 
-from qdrant_db import client, COLLECTION_NAME
-from search_document import retrieve_candidates
+from mongodb_db import retrieve_documents, initialize_collection
+from search_document import SearchResult, retrieve_candidates
 from search_bm25 import search_bm25
 from fusion import reciprocal_rank_fusion
 from reranker import rerank_results
@@ -90,36 +90,34 @@ def search_hybrid(
 
         return []
 
-    # 4. Fetch original Qdrant points using fused IDs.
+    # 4. Fetch original MongoDB documents using fused IDs.
     fused_ids = [point_id for point_id, _score in fused_results]
 
     started_at = perf_counter()
 
-    points = client.retrieve(
-        collection_name=COLLECTION_NAME,
-        ids=fused_ids,
-        with_payload=True,
-        with_vectors=False,
-    )
+    docs = retrieve_documents(fused_ids)
 
     # Defense-in-depth: hydration must only ever return chunks that belong to
     # the requested document, even if a point ID somehow came from elsewhere.
-    points = filter_points_for_document(points, document_id)
+    docs = [doc for doc in docs if doc.get("document_id") == document_id]
 
     hydrate_duration_ms = (perf_counter() - started_at) * 1000
 
-    points_by_id = {
-        str(point.id): point
-        for point in points
+    docs_by_id = {
+        str(doc["_id"]): doc
+        for doc in docs
     }
 
+    # Build score map from fused RRF results.
+    score_map = {point_id: score for point_id, score in fused_results}
+
     fused_points = [
-        points_by_id[point_id]
-        for point_id in fused_ids
-        if point_id in points_by_id
+        SearchResult(doc, score_map.get(str(doc["_id"]), 0.0))
+        for doc_id in fused_ids
+        if (doc := docs_by_id.get(doc_id)) is not None
     ]
 
-    # 5. Cross-Encoder reranks using the text question.
+    # 5. Reranks using the text question.
     started_at = perf_counter()
 
     reranked_results = rerank_results(
@@ -155,14 +153,18 @@ def search_hybrid(
                         "id": point_id,
                         "score": round(float(score), 6),
                         "source": (
-                            points_by_id[point_id].payload or {}
-                        ).get("source", "Unknown"),
+                            docs_by_id[point_id].get("source", "Unknown")
+                            if point_id in docs_by_id
+                            else "Unknown"
+                        ),
                         "chunk_index": (
-                            points_by_id[point_id].payload or {}
-                        ).get("chunk_index", -1),
+                            docs_by_id[point_id].get("chunk_index", -1)
+                            if point_id in docs_by_id
+                            else -1
+                        ),
                     }
                     for point_id, score in fused_results
-                    if point_id in points_by_id
+                    if point_id in docs_by_id
                 ],
             },
             "hydrate": {
@@ -234,7 +236,7 @@ if __name__ == "__main__":
                 f"\nID: {point.id}"
                 f"\nSource: {payload.get('source', 'Unknown')}"
                 f"\nChunk: {payload.get('chunk_index', -1)}"
-                f"\nCross-Encoder score: {float(score):.4f}"
+                f"\nRerank score: {float(score):.4f}"
                 f"\nText: {payload.get('text', '')}"
             )
 
@@ -245,4 +247,6 @@ if __name__ == "__main__":
                 print(f"{stage}: {details['duration_ms']} ms")
 
     finally:
+        from mongodb_db import client
+
         client.close()

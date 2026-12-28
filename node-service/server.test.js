@@ -113,7 +113,7 @@ global.fetch = async (input, init = {}) => {
 
   if (pathname.startsWith("/documents/") && method === "DELETE") {
     if (mockState.failDelete) {
-      return jsonResponse({ error: "simulated qdrant failure" }, 500);
+      return jsonResponse({ error: "simulated mongodb failure" }, 500);
     }
     return jsonResponse({ document_id: decodeURIComponent(pathname.split("/").pop()), message: "deleted" });
   }
@@ -561,7 +561,7 @@ test("expired session cleanup removes that session's documents only", async () =
 
 // ---------- Deletion reliability ----------
 
-test("Qdrant deletion failure is surfaced and the deletion can be retried", async () => {
+test("MongoDB deletion failure is surfaced and the deletion can be retried", async () => {
   const server = await startServer();
   try {
     const a = newClient();
@@ -573,7 +573,7 @@ test("Qdrant deletion failure is surfaced and the deletion can be retried", asyn
     assert.strictEqual(failed.status, 502);
     assert.match(failed.body.error, /not removed/i);
     const kept = findDocument(documentId);
-    assert.ok(kept, "metadata must be preserved after a failed Qdrant delete");
+    assert.ok(kept, "metadata must be preserved after a failed MongoDB delete");
     assert.strictEqual(kept.isDeleting, false);
     assert.ok(kept.deletionError);
 

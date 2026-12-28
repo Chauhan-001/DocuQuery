@@ -11,17 +11,15 @@ class StartupTests(unittest.TestCase):
     def test_health_does_not_load_sentence_transformers(self):
         script = """
 import os
-import tempfile
 
 os.environ["GROQ_API_KEY"] = "test-key"
+os.environ["MONGODB_URI"] = "mongodb+srv://user:pass@cluster.mongodb.net/"
 
-with tempfile.TemporaryDirectory() as storage:
-    os.environ["QDRANT_STORAGE_PATH"] = storage
-    from fastapi.testclient import TestClient
-    import main
+from fastapi.testclient import TestClient
+import main
 
-    with TestClient(main.app) as client:
-        response = client.get("/health")
+with TestClient(main.app) as client:
+    response = client.get("/health")
 
 print(response.status_code)
 print("sentence_transformers" in __import__("sys").modules)

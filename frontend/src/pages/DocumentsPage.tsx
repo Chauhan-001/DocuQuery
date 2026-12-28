@@ -27,7 +27,7 @@ export function DocumentsPage() {
   }, [fetchDocuments]);
 
   const handleDelete = async (documentId: string) => {
-    if (!confirm(`Delete "${documentId}"? This will remove the document and its vectors from Qdrant.`)) return;
+    if (!confirm(`Delete "${documentId}"? This will remove the document and its vectors from MongoDB.`)) return;
 
     setDeletingId(documentId);
     try {
@@ -168,19 +168,24 @@ function DocumentRow({ document, onSelect, onDelete, deleting }: { document: Doc
                 {deleting && <LoaderIcon className="h-4 w-4 animate-spin text-[var(--color-accent)]" />}
               </span>
             </span>
-            <span className="flex flex-wrap items-center gap-4 mt-2 text-sm text-[var(--color-text-muted)]">
-              <span className="font-mono text-xs">{document.documentId}</span>
-              <span>Source: {document.source}</span>
-              <span><span className="font-mono">{document.chunkCount}</span> chunks</span>
-              <span>{formatFileSize(document.sizeBytes)}</span>
-              <span>{formatDate(document.createdAt)}</span>
-              {document.errorMessage && (
-                <span className="flex items-center gap-1 text-[var(--color-error)]">
-                  <AlertCircleIcon className="h-3 w-3" />
-                  {document.errorMessage}
-                </span>
-              )}
-            </span>
+              <span className="flex flex-wrap items-center gap-4 mt-2 text-sm text-[var(--color-text-muted)]">
+                <span className="font-mono text-xs">{document.documentId}</span>
+                <span>Source: {document.source}</span>
+                <span><span className="font-mono">{document.chunkCount}</span> chunks</span>
+                <span>{formatFileSize(document.sizeBytes)}</span>
+                <span>{formatDate(document.createdAt)}</span>
+                {document.pii_redacted && (
+                  <Badge variant="warning" className="text-[10px] px-1.5 py-0.5">
+                    PII redacted
+                  </Badge>
+                )}
+                {document.errorMessage && (
+                  <span className="flex items-center gap-1 text-[var(--color-error)]">
+                    <AlertCircleIcon className="h-3 w-3" />
+                    {document.errorMessage}
+                  </span>
+                )}
+              </span>
           </span>
         </button>
         <Button

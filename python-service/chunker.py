@@ -86,7 +86,7 @@ if __name__ == "__main__":
     text = (
         "RAG retrieves relevant evidence. "
         "FastAPI validates request data. "
-        "Qdrant stores vector embeddings. "
+        "MongoDB stores vector embeddings. "
         "Semantic search finds relevant content."
     )
 

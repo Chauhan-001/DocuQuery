@@ -2,9 +2,8 @@
 import re
 
 from rank_bm25 import BM25Okapi
-from qdrant_client import models
 
-from qdrant_db import client, COLLECTION_NAME
+from mongodb_db import collection
 
 
 STOPWORDS = {
@@ -29,62 +28,35 @@ def search_bm25(
     limit: int = 3,
 ) -> list[dict]:
     # 1. Fetch all chunks belonging to this document.
-    records = []
-    offset = None
-
-    while True:
-        batch, next_offset = client.scroll(
-            collection_name=COLLECTION_NAME,
-            scroll_filter=models.Filter(
-                must=[
-                    models.FieldCondition(
-                        key="document_id",
-                        match=models.MatchValue(value=document_id),
-                    )
-                ]
-            ),
-            limit=256,
-            offset=offset,
-            with_payload=True,
-            with_vectors=False,
+    records = list(
+        collection.find(
+            {"document_id": document_id},
+            {"text": 1, "source": 1, "chunk_index": 1, "_id": 1},
         )
-
-        records.extend(batch)
-
-        if next_offset is None:
-            break
-
-        offset = next_offset
+    )
 
     if not records:
         return []
 
     # 2. Extract chunk text and tokenize the corpus.
-    texts = [
-        record.payload.get("text", "")
-        for record in records
-    ]
+    texts = [record.get("text", "") for record in records]
 
     tokenized_corpus = [tokenize(text) for text in texts]
 
     # Ignore empty chunks when building the BM25 index.
     valid_indices = [
-        index
-        for index, tokens in enumerate(tokenized_corpus)
-        if tokens
+        index for index, tokens in enumerate(tokenized_corpus) if tokens
     ]
 
     if not valid_indices:
         return []
 
     tokenized_corpus = [
-        tokenized_corpus[index]
-        for index in valid_indices
+        tokenized_corpus[index] for index in valid_indices
     ]
 
     valid_records = [
-        records[index]
-        for index in valid_indices
+        records[index] for index in valid_indices
     ]
 
     # 3. Build the BM25 index and score the query.
@@ -105,12 +77,10 @@ def search_bm25(
 
     return [
         {
-            "id": str(valid_records[index].id),
-            "source": valid_records[index].payload.get("source"),
-            "chunk_index": valid_records[index].payload.get(
-                "chunk_index"
-            ),
-            "text": valid_records[index].payload.get("text", ""),
+            "id": str(valid_records[index].get("_id", "")),
+            "source": valid_records[index].get("source"),
+            "chunk_index": valid_records[index].get("chunk_index"),
+            "text": valid_records[index].get("text", ""),
             "bm25_score": float(scores[index]),
         }
         for index in ranked_indices[:limit]
@@ -142,4 +112,6 @@ if __name__ == "__main__":
             print("Text:", result["text"])
 
     finally:
+        from mongodb_db import client
+
         client.close()

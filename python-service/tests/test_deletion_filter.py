@@ -1,68 +1,45 @@
 import os
-import tempfile
 import unittest
-from pathlib import Path
+from unittest.mock import patch, MagicMock
 
-from qdrant_client import models
+from tests.test_qdrant_config import FakeCollection
+import mongodb_db
+import delete_document
 
 
 class DeletionFilterIntegrationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.temp_dir = tempfile.TemporaryDirectory()
-        os.environ["QDRANT_STORAGE_PATH"] = cls.temp_dir.name
+        os.environ["MONGODB_URI"] = "mongodb+srv://user:pass@cluster.mongodb.net/"
+        os.environ["MONGODB_DB"] = "test-db"
+        os.environ["MONGODB_COLLECTION"] = "test-collection"
 
-        # Import after pointing Qdrant at the temporary directory so the real
-        # repository storage is never touched by the test.
-        import qdrant_db
-        import delete_document
+    def setUp(self):
+        self.fake = FakeCollection()
+        self.patcher = patch.object(mongodb_db, "collection", self.fake)
+        self.patcher.start()
+        mongodb_db.initialize_collection()
+        self.fake.docs.clear()
 
-        cls.qdrant_db = qdrant_db
-        cls.delete_document = delete_document
-        qdrant_db.initialize_collection()
-
-    @classmethod
-    def tearDownClass(cls):
-        try:
-            cls.qdrant_db.client.close()
-        finally:
-            cls.temp_dir.cleanup()
-            os.environ.pop("QDRANT_STORAGE_PATH", None)
+    def tearDown(self):
+        self.patcher.stop()
 
     def _upsert(self, rows):
-        payloads = [
-            models.PointStruct(
-                id=point_id,
-                vector=[0.1] * self.qdrant_db.VECTOR_SIZE,
-                payload={
-                    "document_id": document_id,
-                    "source": f"{document_id}.pdf",
-                    "text": f"text for {document_id}",
-                    "chunk_index": chunk_index,
-                    "chunk_length": 10,
-                },
-            )
-            for point_id, document_id, chunk_index in rows
-        ]
-        self.qdrant_db.client.upsert(
-            collection_name=self.qdrant_db.COLLECTION_NAME,
-            points=payloads,
-        )
+        documents = []
+        for point_id, document_id, chunk_index in rows:
+            documents.append({
+                "_id": str(point_id),
+                "embedding": [0.1] * 384,
+                "text": f"text for {document_id}",
+                "source": f"{document_id}.pdf",
+                "document_id": document_id,
+                "chunk_index": chunk_index,
+                "chunk_length": 10,
+            })
+        self.fake.insert_many(documents)
 
     def _count(self, document_id: str) -> int:
-        result = self.qdrant_db.client.count(
-            collection_name=self.qdrant_db.COLLECTION_NAME,
-            count_filter=models.Filter(
-                must=[
-                    models.FieldCondition(
-                        key="document_id",
-                        match=models.MatchValue(value=document_id),
-                    )
-                ]
-            ),
-            exact=True,
-        )
-        return result.count
+        return self.fake.count_documents({"document_id": document_id})
 
     def test_delete_filter_removes_only_the_intended_document(self):
         self._upsert([
@@ -74,7 +51,7 @@ class DeletionFilterIntegrationTests(unittest.TestCase):
         self.assertEqual(self._count("delete-a-1"), 2)
         self.assertEqual(self._count("delete-b-1"), 1)
 
-        self.delete_document.delete_document("delete-a-1")
+        delete_document.delete_document("delete-a-1")
 
         self.assertEqual(self._count("delete-a-1"), 0)
         self.assertEqual(self._count("delete-b-1"), 1)
@@ -85,9 +62,9 @@ class DeletionFilterIntegrationTests(unittest.TestCase):
             (2002, "delete-b-2", 0),
         ])
 
-        self.delete_document.delete_document("delete-a-2")
+        delete_document.delete_document("delete-a-2")
         # Retrying an already-deleted document must not raise or touch others.
-        self.delete_document.delete_document("delete-a-2")
+        delete_document.delete_document("delete-a-2")
 
         self.assertEqual(self._count("delete-a-2"), 0)
         self.assertEqual(self._count("delete-b-2"), 1)

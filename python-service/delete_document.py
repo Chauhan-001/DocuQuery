@@ -1,67 +1,26 @@
 
-from qdrant_client import models
-
-from qdrant_db import client, COLLECTION_NAME
+from mongodb_db import collection
 
 
 def delete_document(document_id: str) -> None:
-    client.delete(
-        collection_name=COLLECTION_NAME,
-        points_selector=models.FilterSelector(
-            filter=models.Filter(
-                must=[
-                    models.FieldCondition(
-                        key="document_id",
-                        match=models.MatchValue(
-                            value=document_id
-                        ),
-                    )
-                ]
-            )
-        ),
-        wait=True,
-    )
+    collection.delete_many({"document_id": document_id})
 
 
 if __name__ == "__main__":
     try:
         document_id = "idempotency-test"
 
-        before = client.count(
-            collection_name=COLLECTION_NAME,
-            count_filter=models.Filter(
-                must=[
-                    models.FieldCondition(
-                        key="document_id",
-                        match=models.MatchValue(
-                            value=document_id
-                        ),
-                    )
-                ]
-            ),
-            exact=True,
-        )
+        before = collection.count_documents({"document_id": document_id})
 
-        print("Points before deletion:", before.count)
+        print("Chunks before deletion:", before)
 
         delete_document(document_id)
 
-        after = client.count(
-            collection_name=COLLECTION_NAME,
-            count_filter=models.Filter(
-                must=[
-                    models.FieldCondition(
-                        key="document_id",
-                        match=models.MatchValue(
-                            value=document_id
-                        ),
-                    )
-                ]
-            ),
-            exact=True,
-        )
+        after = collection.count_documents({"document_id": document_id})
 
-        print("Points after deletion:", after.count)
+        print("Chunks after deletion:", after)
 
     finally:
+        from mongodb_db import client
+
         client.close()

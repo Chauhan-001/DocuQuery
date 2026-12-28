@@ -2,7 +2,7 @@
 
 Every chunk that reaches fusion, reranking, context compression, citations, or
 answer generation must belong to the requested document. These helpers are a
-defense-in-depth check on top of the Qdrant payload filters.
+defense-in-depth check on top of the MongoDB document filters.
 """
 
 

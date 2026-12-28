@@ -13,13 +13,12 @@ from fastapi import (
     Path as FastAPIPath,
 )
 from pydantic import BaseModel, Field, field_validator
-from qdrant_client import models
 
 from internal_auth import require_internal_token
 from text_cleaner import normalize_text
 from document_parser import extract_text_from_pdf
 from ingest import ingest_document
-from qdrant_db import client, COLLECTION_NAME, initialize_collection
+from mongodb_db import client, COLLECTION_NAME, collection, initialize_collection
 from rag import answer_question
 from search_document import search_document
 from delete_document import delete_document
@@ -302,19 +301,8 @@ def get_document_index_status(
             )
 
         initialize_collection()
-        result = client.count(
-            collection_name=COLLECTION_NAME,
-            count_filter=models.Filter(
-                must=[
-                    models.FieldCondition(
-                        key="document_id",
-                        match=models.MatchValue(value=document_id),
-                    ),
-                ],
-            ),
-            exact=True,
-        )
-        return {"document_id": document_id, "chunk_count": result.count}
+        count = collection.count_documents({"document_id": document_id})
+        return {"document_id": document_id, "chunk_count": count}
     except HTTPException:
         raise
     except Exception as exc:

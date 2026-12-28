@@ -30,11 +30,11 @@ class TestQueryRewriter(unittest.TestCase):
             "query_rewriter.generate_answer",
             side_effect=RuntimeError("API unavailable"),
         ):
-            result = rewrite_query("How does Qdrant store vectors?")
+            result = rewrite_query("How does MongoDB store vectors?")
 
         self.assertEqual(
             result,
-            "How does Qdrant store vectors?",
+            "How does MongoDB store vectors?",
         )
 
     def test_falls_back_for_long_output(self):
@@ -42,9 +42,9 @@ class TestQueryRewriter(unittest.TestCase):
             "query_rewriter.generate_answer",
             return_value="x" * 501,
         ):
-            result = rewrite_query("Explain Qdrant.")
+            result = rewrite_query("Explain MongoDB.")
 
-        self.assertEqual(result, "Explain Qdrant.")
+        self.assertEqual(result, "Explain MongoDB.")
 
 
 if __name__ == "__main__":

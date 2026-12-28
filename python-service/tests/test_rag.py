@@ -2,7 +2,7 @@
 from rag import answer_question
 
 result = answer_question(
-    question="What does Qdrant store?",
+    question="What does MongoDB store?",
     document_id="api-test",
     score_threshold=0.0,
 )

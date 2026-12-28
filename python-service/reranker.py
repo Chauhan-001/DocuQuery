@@ -1,41 +1,28 @@
-from threading import Lock
+import os
 
-MODEL_NAME = "cross-encoder/ms-marco-MiniLM-L6-v2"
-
-_reranker = None
-_reranker_lock = Lock()
+USE_RERANKER = os.getenv("USE_RERANKER", "false").lower() == "true"
 
 
-def _get_reranker():
-    global _reranker
-
-    if _reranker is None:
-        with _reranker_lock:
-            if _reranker is None:
-                # Import and load lazily so /health and startup do not require
-                # loading PyTorch or downloading model weights.
-                from sentence_transformers import CrossEncoder
-
-                _reranker = CrossEncoder(MODEL_NAME)
-
-    return _reranker
+def _get_score(item):
+    """Extract score from a (result, score) tuple or a SearchResult object."""
+    if isinstance(item, tuple):
+        return float(item[1]) if item[1] is not None else 0.0
+    return float(item.score) if item.score is not None else 0.0
 
 
 def rerank_results(question: str, results: list):
+    """Return results sorted by their existing score.
+
+    Local cross-encoder reranking is disabled on the free tier to avoid
+    loading PyTorch (~400 MB). Results are sorted by their retrieval score.
+    """
     if not results:
         return []
 
-    pairs = [
-        (question, result.payload["text"])
-        for result in results
-    ]
-
-    scores = _get_reranker().predict(pairs)
-
-    ranked_results = sorted(
-        zip(results, scores.tolist()),
-        key=lambda item: item[1],
+    ranked = sorted(
+        results,
+        key=_get_score,
         reverse=True,
     )
 
-    return ranked_results
+    return [(r, _get_score(r)) for r in ranked]
