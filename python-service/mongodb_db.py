@@ -39,6 +39,13 @@ def build_mongo_client(config: MongoConfig | None = None) -> MongoClient:
     return MongoClient(config.uri)
 
 
+def retrieve_documents(ids: list[str]):
+    """Fetch documents by their _id values."""
+    if not ids:
+        return []
+    return list(collection.find({"_id": {"$in": ids}}))
+
+
 def initialize_collection():
     """Create the vector search index if it doesn't exist."""
     try:
