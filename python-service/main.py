@@ -391,10 +391,27 @@ def answer(request: AnswerRequest):
             use_hyde=request.use_hyde,
         )
 
+    except HTTPException:
+        raise
+
     except Exception as exc:
+        error_type = type(exc).__name__
+        error_msg = str(exc)
+        traceback_str = traceback.format_exc()
+        print(f"[PYTHON ERROR] answer: {error_type}: {error_msg}\n{traceback_str}")
+
+        if "HF" in error_type or "huggingface" in error_msg.lower() or "api" in error_msg.lower():
+            detail = "Answer generation failed. Check HF_API_KEY environment variable."
+        elif "MONGODB_URI" in error_msg or "mongodb" in error_msg.lower() or "connection" in error_msg.lower():
+            detail = "Database connection failed. Check MONGODB_URI environment variable."
+        elif "document" in error_msg.lower():
+            detail = "Document not found or not processed. Please ingest the document first."
+        else:
+            detail = f"Answer generation failed: {error_msg}"
+
         raise HTTPException(
             status_code=500,
-            detail="Answer generation failed. Check the service logs.",
+            detail=detail,
         ) from exc
 
 
