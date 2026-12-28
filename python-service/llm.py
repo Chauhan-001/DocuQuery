@@ -1,14 +1,16 @@
 import os
-
-from dotenv import load_dotenv
 from groq import Groq
 
-load_dotenv()
+# Load .env only if env vars are not already set (for local development)
+# In production, environment variables should be set directly by the deployment platform
+if not os.getenv("GROQ_API_KEY"):
+    from dotenv import load_dotenv
+    load_dotenv()
 
 api_key = os.getenv("GROQ_API_KEY")
 
 if not api_key:
-    raise RuntimeError("GROQ_API_KEY is missing from .env")
+    raise RuntimeError("GROQ_API_KEY is not set. Please add it to environment variables or .env file.")
 
 client = Groq(api_key=api_key)
 

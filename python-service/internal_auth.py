@@ -1,10 +1,11 @@
 import hmac
 import os
 
-from dotenv import load_dotenv
-from fastapi import Header, HTTPException
-
-load_dotenv()
+# Load .env only if env vars are not already set (for local development)
+# In production, environment variables should be set directly by the deployment platform
+if not os.getenv("PYTHON_INTERNAL_TOKEN"):
+    from dotenv import load_dotenv
+    load_dotenv()
 
 DEV_INTERNAL_TOKEN = "dev-docuquery-internal-token"
 
