@@ -400,12 +400,17 @@ def answer(request: AnswerRequest):
         traceback_str = traceback.format_exc()
         print(f"[PYTHON ERROR] answer: {error_type}: {error_msg}\n{traceback_str}")
 
-        if "HF" in error_type or "huggingface" in error_msg.lower() or "api" in error_msg.lower():
+        # Classify errors based on error type and message
+        if "HF" in error_type or "huggingface" in error_msg.lower():
             detail = "Answer generation failed. Check HF_API_KEY environment variable."
+        elif "groq" in error_msg.lower() or "groq" in error_type.lower():
+            detail = "Answer generation failed. Check GROQ_API_KEY environment variable."
         elif "MONGODB_URI" in error_msg or "mongodb" in error_msg.lower() or "connection" in error_msg.lower():
             detail = "Database connection failed. Check MONGODB_URI environment variable."
         elif "document" in error_msg.lower():
             detail = "Document not found or not processed. Please ingest the document first."
+        elif "api" in error_msg.lower() and "key" in error_msg.lower():
+            detail = "Answer generation failed. Check API key environment variable."
         else:
             detail = f"Answer generation failed: {error_msg}"
 
