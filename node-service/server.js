@@ -438,7 +438,7 @@ app.get("/health", (req, res) => {
 app.get("/health/python", async (req, res) => {
   try {
     const response = await fetch(`${PYTHON_API_URL}/health`, {
-      signal: AbortSignal.timeout(5000),
+      signal: AbortSignal.timeout(555000),
     });
     const data = await response.json();
     return res.status(response.status).json(data);
