@@ -1,19 +1,23 @@
 import os
+from dotenv import load_dotenv
 from groq import Groq
 
-# Load .env only if env vars are not already set (for local development)
-# In production, environment variables should be set directly by the deployment platform
-if not os.getenv("GROQ_API_KEY"):
-    from dotenv import load_dotenv
-    load_dotenv()
+load_dotenv()
 
 api_key = os.getenv("GROQ_API_KEY")
 
-if not api_key:
-    raise RuntimeError("GROQ_API_KEY is not set. Please add it to environment variables or .env file.")
+print("API Key Exists:", bool(api_key))
+print("API Key Prefix:", api_key[:4] if api_key else "None")
+print("API Key Length:", len(api_key) if api_key else 0)
 
 client = Groq(api_key=api_key)
 
+try:
+    models = client.models.list()
+    print("GROQ CONNECTION SUCCESSFUL")
+except Exception as e:
+    print("GROQ CONNECTION FAILED:", type(e).__name__)
+    print("Error:", str(e))
 MODEL_NAME = "openai/gpt-oss-120b"
 
 
