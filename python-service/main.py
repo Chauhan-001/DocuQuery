@@ -181,12 +181,22 @@ def ingest(request: IngestRequest):
         raise
 
     except Exception as exc:
-        error_detail = f"{type(exc).__name__}: {str(exc)}"
+        error_type = type(exc).__name__
+        error_msg = str(exc)
         traceback_str = traceback.format_exc()
-        print(f"[PYTHON ERROR] ingestion: {error_detail}\n{traceback_str}")
+        print(f"[PYTHON ERROR] ingestion: {error_type}: {error_msg}\n{traceback_str}")
+
+        # Provide specific error messages based on error type
+        if "MONGODB_URI" in error_msg or "mongodb" in error_msg.lower() or "connection" in error_msg.lower():
+            detail = "Database connection failed. Check MONGODB_URI environment variable."
+        elif "HF" in error_type or "huggingface" in error_msg.lower() or "api" in error_msg.lower():
+            detail = "AI embedding service failed. Check HF_API_KEY environment variable."
+        else:
+            detail = f"Ingestion failed: {error_msg}"
+
         raise HTTPException(
             status_code=500,
-            detail=f"Ingestion failed: {str(exc)}",
+            detail=detail,
         ) from exc
 
 
@@ -281,12 +291,26 @@ async def ingest_file_endpoint(
         raise
 
     except Exception as exc:
-        error_detail = f"{type(exc).__name__}: {str(exc)}"
+        error_type = type(exc).__name__
+        error_msg = str(exc)
         traceback_str = traceback.format_exc()
-        print(f"[PYTHON ERROR] ingestion-file: {error_detail}\n{traceback_str}")
+        print(f"[PYTHON ERROR] ingestion-file: {error_type}: {error_msg}\n{traceback_str}")
+
+        # Provide specific error messages based on error type
+        if "MONGODB_URI" in error_msg or "mongodb" in error_msg.lower() or "connection" in error_msg.lower():
+            detail = "Database connection failed. Check MONGODB_URI environment variable."
+        elif "PDF" in error_type or "pdf" in error_msg.lower() or "extract" in error_msg.lower():
+            detail = "PDF processing failed. Check that the file is a valid PDF with selectable text."
+        elif "OCR" in error_type or "ocr" in error_msg.lower():
+            detail = "OCR processing failed. Check OCR_API_KEY environment variable."
+        elif "HF" in error_type or "huggingface" in error_msg.lower() or "api" in error_msg.lower():
+            detail = "AI embedding service failed. Check HF_API_KEY environment variable."
+        else:
+            detail = f"Ingestion failed: {error_msg}"
+
         raise HTTPException(
             status_code=500,
-            detail=f"File ingestion failed: {str(exc)}",
+            detail=detail,
         ) from exc
 
     finally:
