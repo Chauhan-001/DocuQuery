@@ -509,7 +509,7 @@ app.post("/ingest-file", withSession, ingestRateLimit, enforceDocumentLimit, upl
       method: "POST",
       headers: pythonHeaders(),
       body: formData,
-      signal: AbortSignal.timeout(180000),
+      signal: AbortSignal.timeout(18000000),
     });
     const data = await response.json();
 
@@ -583,7 +583,7 @@ app.post("/ingest", withSession, ingestRateLimit, enforceDocumentLimit, async (r
       method: "POST",
       headers: pythonHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ document_id: documentId, source: trimmedSource, text: trimmedText }),
-      signal: AbortSignal.timeout(120000),
+      signal: AbortSignal.timeout(12000000),
     });
 
     const data = await response.json();
