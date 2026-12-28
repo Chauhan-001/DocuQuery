@@ -1,5 +1,6 @@
 import os
 from dataclasses import dataclass
+from pymongo import MongoClient
 
 # Load .env only if env vars are not already set (for local development)
 # In production, environment variables should be set directly by the deployment platform
