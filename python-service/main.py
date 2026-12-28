@@ -1,5 +1,6 @@
 
 import os
+import traceback
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -180,9 +181,12 @@ def ingest(request: IngestRequest):
         raise
 
     except Exception as exc:
+        error_detail = f"{type(exc).__name__}: {str(exc)}"
+        traceback_str = traceback.format_exc()
+        print(f"[PYTHON ERROR] ingestion: {error_detail}\n{traceback_str}")
         raise HTTPException(
             status_code=500,
-            detail="Ingestion failed. Check the service logs.",
+            detail=f"Ingestion failed: {str(exc)}",
         ) from exc
 
 
@@ -277,9 +281,12 @@ async def ingest_file_endpoint(
         raise
 
     except Exception as exc:
+        error_detail = f"{type(exc).__name__}: {str(exc)}"
+        traceback_str = traceback.format_exc()
+        print(f"[PYTHON ERROR] ingestion-file: {error_detail}\n{traceback_str}")
         raise HTTPException(
             status_code=500,
-            detail="File ingestion failed. Check the service logs.",
+            detail=f"File ingestion failed: {str(exc)}",
         ) from exc
 
     finally:

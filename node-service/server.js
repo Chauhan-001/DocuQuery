@@ -438,7 +438,7 @@ app.get("/health", (req, res) => {
 app.get("/health/python", async (req, res) => {
   try {
     const response = await fetch(`${PYTHON_API_URL}/health`, {
-      signal: AbortSignal.timeout(555000),
+      signal: AbortSignal.timeout(30000),
     });
     const data = await response.json();
     return res.status(response.status).json(data);
@@ -509,7 +509,7 @@ app.post("/ingest-file", withSession, ingestRateLimit, enforceDocumentLimit, upl
       method: "POST",
       headers: pythonHeaders(),
       body: formData,
-      signal: AbortSignal.timeout(18000000),
+      signal: AbortSignal.timeout(180000),
     });
     const data = await response.json();
 
@@ -518,7 +518,9 @@ app.post("/ingest-file", withSession, ingestRateLimit, enforceDocumentLimit, upl
       if (cleaned) {
         deleteDocument(documentId);
       }
-      return res.status(response.status).json({ error: "Python file ingestion service returned an error.", details: data });
+      const errorDetail = data.detail || data.error || data.message || "Unknown error from Python service";
+      console.error(`[INGEST] Python service error: documentId=${documentId}, status=${response.status}, detail=${errorDetail}`);
+      return res.status(response.status).json({ error: "Python file ingestion service returned an error.", details: errorDetail, rawResponse: data });
     }
 
     await updateDocumentStatus(documentId, { status: "ready", chunkCount: data.chunks_stored });
@@ -527,14 +529,14 @@ app.post("/ingest-file", withSession, ingestRateLimit, enforceDocumentLimit, upl
 
     return res.status(201).json({ ...data, document_id: documentId });
   } catch (error) {
-    console.error(`[INGEST] Failed: documentId=${documentId}, error=${error.message}`);
+    console.error(`[INGEST] Failed: documentId=${documentId}, error=${error.message}, stack=${error.stack}`);
     if (metadataCreated) {
       const cleaned = await cleanupFailedIngest(documentId);
       if (cleaned) {
         deleteDocument(documentId);
       }
     }
-    return res.status(502).json({ error: "Could not process the uploaded file." });
+    return res.status(502).json({ error: "Could not process the uploaded file.", details: error.message });
   } finally {
     endIngest(ownerId);
   }
@@ -583,7 +585,7 @@ app.post("/ingest", withSession, ingestRateLimit, enforceDocumentLimit, async (r
       method: "POST",
       headers: pythonHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ document_id: documentId, source: trimmedSource, text: trimmedText }),
-      signal: AbortSignal.timeout(12000000),
+      signal: AbortSignal.timeout(120000),
     });
 
     const data = await response.json();
@@ -593,21 +595,23 @@ app.post("/ingest", withSession, ingestRateLimit, enforceDocumentLimit, async (r
       if (cleaned) {
         deleteDocument(documentId);
       }
-      return res.status(response.status).json({ error: "Python ingestion service returned an error.", details: data });
+      const errorDetail = data.detail || data.error || data.message || "Unknown error from Python service";
+      console.error(`[INGEST] Python service error: documentId=${documentId}, status=${response.status}, detail=${errorDetail}`);
+      return res.status(response.status).json({ error: "Python ingestion service returned an error.", details: errorDetail, rawResponse: data });
     }
 
     await updateDocumentStatus(documentId, { status: "ready", chunkCount: data.chunks_stored });
 
     return res.status(201).json({ ...data, document_id: documentId });
   } catch (error) {
-    console.error("Ingestion request failed:", error.message);
+    console.error(`Ingestion request failed: documentId=${documentId}, error=${error.message}, stack=${error.stack}`);
     if (metadataCreated) {
       const cleaned = await cleanupFailedIngest(documentId);
       if (cleaned) {
         deleteDocument(documentId);
       }
     }
-    return res.status(502).json({ error: "Could not connect to the Python ingestion service." });
+    return res.status(502).json({ error: "Could not connect to the Python ingestion service.", details: error.message });
   } finally {
     endIngest(ownerId);
   }
