@@ -1,16 +1,19 @@
 import os
 from groq import Groq
+from dotenv import load_dotenv
 
-# Load .env only if env vars are not already set (for local development)
-# In production, environment variables should be set directly by the deployment platform
-if not os.getenv("GROQ_API_KEY"):
-    from dotenv import load_dotenv
+if os.getenv("DOCUQUERY_ENV") != "production":
     load_dotenv()
 
-api_key = os.getenv("GROQ_API_KEY")
+api_key = os.getenv("GROQ_API_KEY", "").strip()
+
+print("Environment:", os.getenv("DOCUQUERY_ENV"))
+print("Render service:", os.getenv("RENDER_SERVICE_NAME"))
+print("Groq key present:", bool(api_key))
+print("Groq key length:", len(api_key))
 
 if not api_key:
-    raise RuntimeError("GROQ_API_KEY is not set. Please add it to environment variables or .env file.")
+    raise RuntimeError("GROQ_API_KEY is missing")
 
 client = Groq(api_key=api_key)
 
