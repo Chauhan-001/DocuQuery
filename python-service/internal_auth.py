@@ -1,6 +1,8 @@
 import hmac
 import os
 
+from fastapi import Header
+
 # Load .env only if env vars are not already set (for local development)
 # In production, environment variables should be set directly by the deployment platform
 if not os.getenv("PYTHON_INTERNAL_TOKEN"):
