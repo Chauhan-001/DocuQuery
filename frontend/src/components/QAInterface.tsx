@@ -137,6 +137,21 @@ export function QAInterface({
     }
   };
 
+  const handleInput = (e: React.InputEvent<HTMLTextAreaElement>) => {
+    setQuestion(e.currentTarget.value);
+    const el = e.currentTarget as HTMLTextAreaElement;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 180)}px`;
+  };
+
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (el && question) {
+      el.style.height = "auto";
+      el.style.height = `${Math.min(el.scrollHeight, 180)}px`;
+    }
+  }, [question]);
+
   const focusFirstEvidence = () => {
     const source = lastAnswer?.sources[0];
     if (source) onEvidenceNavigate(source.source, source.chunk_index);
@@ -166,7 +181,7 @@ export function QAInterface({
   );
 
   return (
-    <Card className="research-panel flex min-w-0 flex-col overflow-hidden xl:h-[calc(100dvh-18rem)]">
+    <Card className="research-panel flex min-w-0 flex-col overflow-hidden xl:max-h-[80dvh]">
       <div className="flex items-center justify-between gap-3 border-b border-[var(--color-border)] px-4 py-3 sm:px-5">
         <div className="min-w-0">
           <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--color-text)]">
@@ -185,10 +200,10 @@ export function QAInterface({
       <CardContent className="flex min-h-0 flex-1 flex-col gap-4 p-3 sm:p-4">
         <div
           ref={conversationRef}
-          className="min-h-[190px] flex-1 space-y-3 xl:min-h-0 xl:overflow-y-auto xl:overscroll-contain xl:pr-1"
+          className="min-h-0 space-y-3 min-h-[150px] overflow-y-auto overscroll-contain pr-1 md:pr-0 xl:flex-1 xl:min-h-0"
         >
           {latestQuestion && (
-            <div className="animate-[cardFadeIn_240ms_ease-out] ml-auto max-w-[92%] rounded-2xl rounded-br-md border border-sky-300/15 bg-sky-300/[0.07] px-3.5 py-3">
+            <div className="animate-[cardFadeIn_240ms_ease-out] ml-auto max-w-full sm:max-w-[92%] rounded-2xl rounded-br-md border border-sky-300/15 bg-sky-300/[0.07] px-3.5 py-3">
               <div className="mb-1 text-[9px] font-semibold uppercase tracking-[0.15em] text-sky-200/70">You</div>
               <p className="whitespace-pre-wrap text-xs leading-5 text-slate-100">{latestQuestion}</p>
             </div>
@@ -221,10 +236,10 @@ export function QAInterface({
                 </div>
                 <div className="flex items-center gap-1">
                   <Button variant="ghost" size="sm" onClick={() => void copyText(lastAnswer.answer, "answer")} aria-label="Copy answer" title="Copy answer">
-                    {copied === "answer" ? <Check className="h-3.5 w-3.5 text-emerald-300" /> : <Copy className="h-3.5 w-3.5" />}
+                    {copied === "answer" ? <Check className="h-5 w-5 text-emerald-300" /> : <Copy className="h-5 w-5" />}
                   </Button>
                   <Button variant="ghost" size="sm" onClick={focusFirstEvidence} aria-label="Show answer evidence" title="Show answer evidence">
-                    <Link2 className="h-3.5 w-3.5" />
+                    <Link2 className="h-5 w-5" />
                   </Button>
                 </div>
               </div>
@@ -233,7 +248,7 @@ export function QAInterface({
                   No relevant evidence was found in this document. Try a more specific or differently phrased question.
                 </div>
               ) : (
-                <div className="markdown-content text-[13px]">
+                <div className="markdown-content text-sm sm:text-[13px] leading-relaxed break-words">
                   <ReactMarkdown
                     remarkPlugins={[remarkGfm]}
                     components={{
@@ -322,13 +337,12 @@ export function QAInterface({
           <Textarea
             ref={textareaRef}
             value={question}
-            onChange={(event) => setQuestion(event.target.value)}
+            onInput={handleInput}
             onKeyDown={handleKeyDown}
             placeholder="Ask a question about your document…"
-            rows={3}
             disabled={answering || documentStatus !== "ready"}
             aria-label="Your question"
-            className="min-h-[70px] resize-y border-0 bg-transparent px-2 py-1.5 text-xs leading-5 shadow-none focus:ring-0"
+            className="min-h-[44px] max-h-[180px] resize-none border-0 bg-transparent px-3 py-2 text-sm leading-5 shadow-none focus:ring-0 overflow-y-auto"
           />
           <div className="mt-1 flex items-center justify-between gap-2 border-t border-white/[0.05] pt-2">
             <div className="min-w-0 text-[9px] text-slate-500">

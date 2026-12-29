@@ -301,6 +301,83 @@ a:hover {
   .ai-companion-panel {
     width: min(280px, calc(100vw - 2rem));
   }
+
+  /* QAInterface / Ask your documents area — mobile */
+  .markdown-content {
+    font-size: 0.95rem;
+    line-height: 1.75;
+    overflow-wrap: break-word;
+    word-break: break-word;
+  }
+
+  .markdown-content p,
+  .markdown-content ul,
+  .markdown-content ol,
+  .markdown-content blockquote,
+  .markdown-content pre,
+  .markdown-content table {
+    margin: 0.7rem 0;
+  }
+
+  .markdown-content h1 {
+    font-size: 1.35rem;
+  }
+  .markdown-content h2 {
+    font-size: 1.15rem;
+  }
+  .markdown-content h3 {
+    font-size: 1.05rem;
+  }
+  .markdown-content h4 {
+    font-size: 1rem;
+  }
+
+  .markdown-content code {
+    font-size: 0.78em;
+    padding: 0.15rem 0.3rem;
+    overflow-wrap: break-word;
+    word-break: break-all;
+  }
+
+  .markdown-content pre {
+    overflow-x: auto;
+    font-size: 0.8rem;
+  }
+
+  .markdown-content table {
+    font-size: 0.85rem;
+  }
+
+  .markdown-content th,
+  .markdown-content td {
+    padding: 0.55rem 0.65rem;
+  }
+
+  /* Larger touch targets on mobile */
+  .research-panel button[aria-label="Copy answer"],
+  .research-panel button[aria-label="Show answer evidence"],
+  .research-panel button[aria-label="Copy"] {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  /* Conversation area scrollable on mobile */
+  [ref="conversationRef"],
+  .conversation-scroll {
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Ensure no horizontal overflow on narrow screens */
+  .research-panel {
+    overflow-x: hidden;
+  }
+
+  /* Question bubble — fuller width on mobile (handled via sm:max-w-[92%] in QAInterface) */
+
+  /* Answer article — tighter padding on mobile */
+  article.rounded-2xl.rounded-tl-md {
+    padding: 1rem !important;
+  }
 }
 
 .research-welcome-orb {

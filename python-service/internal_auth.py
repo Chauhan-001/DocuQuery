@@ -1,7 +1,7 @@
 import hmac
 import os
 
-from fastapi import Header
+from fastapi import Header, HTTPException
 
 # Load .env only if env vars are not already set (for local development)
 # In production, environment variables should be set directly by the deployment platform
